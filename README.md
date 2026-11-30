@@ -32,6 +32,9 @@ three-digit area is **more than 20,000** (otherwise the prefix becomes
 (Python 3.10+, no dependencies, runs offline). Details under
 [Install](#install).
 
+
+![safeharbor-check terminal demo](docs/demo.gif)
+
 ## Demo
 
 A small file of entirely fake patients
