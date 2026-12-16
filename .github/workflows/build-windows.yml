@@ -1,0 +1,43 @@
+name: build-windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.1.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pyinstaller
+      - name: Build one-file exe
+        run: |
+          Set-Content -Path winget_launcher.py -Value @'
+          import sys
+          from safeharbor_check.cli import main
+          if __name__ == "__main__":
+              sys.exit(main())
+          '@
+          pyinstaller --onefile --name safeharbor-check --collect-data safeharbor_check winget_launcher.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test - help
+        run: |
+          .\dist\safeharbor-check.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test - real run
+        run: |
+          .\dist\safeharbor-check.exe apply examples/patients_fake.csv --out smoke_transformed.csv --dates admission_date --zips zip_code --ages age --drop patient_name,phone_number,clinician_notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path smoke_transformed.csv)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safeharbor-check-exe
+          path: dist/safeharbor-check.exe
