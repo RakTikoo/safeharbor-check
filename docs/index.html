@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does my CSV still contain HIPAA Safe Harbor identifiers? — safeharbor-check by RakTikoo</title>
+<meta name="description" content="The HIPAA Safe Harbor method lists 18 identifier classes that must be removed from a dataset. safeharbor-check runs the mechanical checks that can be run on a structured CSV — dates more precise than a year, ZIP codes longer than three digits, ages over 89 — and reports as CANNOT VERIFY everything that cannot be checked mechanically.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "safeharbor-check by RakTikoo",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": "https://github.com/RakTikoo/safeharbor-check"
+}
+</script>
+</head>
+<body>
+
+<h1>Does my CSV still contain HIPAA Safe Harbor identifiers?</h1>
+
+<p><strong>The Safe Harbor method in 45 CFR 164.514(b)(2) lists 18
+identifier classes, (A)–(R), that must be removed from a dataset —
+names, geographic subdivisions smaller than a state, dates more
+precise than a year, phone numbers, Social Security numbers, and so
+on.</strong> Checking a structured CSV against that list by eye is
+slow and easy to get wrong: a ZIP code with five digits, an age of 95
+left as-is, a full admission date in a column nobody looked at.</p>
+
+<p><a href="https://github.com/RakTikoo/safeharbor-check">safeharbor-check</a>
+runs the mechanical checks that can be run on a structured CSV —
+dates more precise than a year, ZIP codes longer than three digits,
+ages over 89, columns that hold names, phone numbers, Social Security
+numbers, and so on — and it reports, in the same breath, everything
+that <strong>cannot</strong> be checked mechanically: free-text
+columns, class (R) ("any other unique identifying number,
+characteristic, or code"), and the rule's "no actual knowledge"
+condition. Those items are reported as <strong>CANNOT VERIFY</strong>
+in every report. They are never reported as passing.</p>
+
+<blockquote>
+<p><strong>This tool is a CHECKER. It is not a certifying tool, and a
+clean report from it does not mean a file meets HIPAA
+requirements.</strong> Research/educational tool. Not a medical
+device. Not legal advice. Verify before any real-world use, with a
+human who knows the data.</p>
+</blockquote>
+
+<h2>Which of the 18 classes can actually be checked?</h2>
+
+<table>
+  <tr><th>Class</th><th>How it is checked here</th></tr>
+  <tr><td>(A) Names</td><td>Column name only — a name is not a pattern</td></tr>
+  <tr><td>(B) Geography below state</td><td>Column name <strong>and</strong> value rules (ZIP length, restricted prefixes, <code>000</code>)</td></tr>
+  <tr><td>(C) Dates &amp; ages over 89</td><td>Column name <strong>and</strong> value rules (more precise than year; numeric age &gt; 89 not shown as <code>90+</code>; a birth year that by itself shows an age over 89)</td></tr>
+  <tr><td>(D) Telephone numbers</td><td>Column name <strong>and</strong> value pattern; patterns are also scanned for inside unlabelled and free-text columns</td></tr>
+  <tr><td>(E) Fax numbers</td><td>Column name only</td></tr>
+  <tr><td>(F) Email addresses</td><td>Column name <strong>and</strong> value pattern</td></tr>
+  <tr><td>(G) Social Security numbers</td><td>Column name <strong>and</strong> value pattern (<code>NNN-NN-NNNN</code>)</td></tr>
+  <tr><td>(H) Medical record numbers</td><td>Column name only — an MRN looks like any other number</td></tr>
+  <tr><td>(I) Health plan beneficiary numbers</td><td>Column name only</td></tr>
+  <tr><td>(J) Account numbers</td><td>Column name only</td></tr>
+  <tr><td>(K) Certificate / license numbers</td><td>Column name only</td></tr>
+  <tr><td>(L) Vehicle identifiers / plates</td><td>Column name only</td></tr>
+  <tr><td>(M) Device identifiers / serial numbers</td><td>Column name only</td></tr>
+  <tr><td>(N) Web URLs</td><td>Column name <strong>and</strong> value pattern</td></tr>
+  <tr><td>(O) IP addresses</td><td>Column name <strong>and</strong> value pattern</td></tr>
+  <tr><td>(P) Biometric identifiers</td><td>Column name only</td></tr>
+  <tr><td>(Q) Full-face photographs</td><td>Column name only — a CSV holds file references at most, never the image itself</td></tr>
+  <tr><td>(R) Any other unique identifying number/characteristic/code</td><td><strong>Cannot be verified mechanically — always reported CANNOT VERIFY</strong></td></tr>
+</table>
+
+<p>"Checked by column name only" means exactly that: if a medical
+record number is sitting in a column called <code>field_7</code>, this
+tool will not find it, and the report's "no column detected" line says
+<em>not detected</em>, never <em>proven absent</em>.</p>
+
+<p>The rule's three mechanical exceptions are implemented in the
+tool's <code>apply</code> mode: dates may keep the <strong>year</strong>,
+ZIP codes may keep the <strong>first three digits</strong> if the
+combined population of that three-digit area is <strong>more than
+20,000</strong> (otherwise the prefix becomes <strong>000</strong>),
+and ages over 89 are aggregated as <strong>90 or older</strong>.</p>
+
+<h2>Install</h2>
+
+<pre><code>pip install safeharbor-check</code></pre>
+
+<p>Python ≥ 3.10, standard library only, fully offline. Other routes
+— from source, a release wheel, pipx, uv, Homebrew, Scoop — are in
+the <a href="https://github.com/RakTikoo/safeharbor-check">repository</a>.</p>
+
+<h2>Exit codes (<code>check</code>)</h2>
+
+<table>
+  <tr><th>Exit code</th><th>Meaning</th></tr>
+  <tr><td>0</td><td>No mechanical violations found and no column left unverified (the standing class-(R) / actual-knowledge note still applies — read it).</td></tr>
+  <tr><td>1</td><td>Violations found.</td></tr>
+  <tr><td>3</td><td>No violations, but at least one column cannot be verified mechanically (free text, or a ZIP prefix the bundled list cannot settle).</td></tr>
+</table>
+
+<p>Separately, an invalid <code>--delimiter</code> value is rejected
+with a one-line error and exit code 2; delimiters are never guessed.</p>
+
+<h2>Guides</h2>
+
+<ul>
+  <li><a href="check-a-csv-against-hipaa-safe-harbor.html">How to check a CSV against the HIPAA Safe Harbor identifier classes</a> — the check run on the shipped file of entirely fake patients, and the <code>apply</code> run that fixes only the declared columns, with the real output.</li>
+  <li><a href="numbers.html">Measured results</a> — the test count, the class count, and the version, taken from the repository README.</li>
+</ul>
+
+<h2>What this is not</h2>
+
+<p>Stated plainly, safeharbor-check does <strong>not</strong>:</p>
+
+<ul>
+  <li><strong>Certify anything.</strong> It is a checker, not a certifying tool, and a clean report does not mean a file meets HIPAA requirements. It is not legal advice.</li>
+  <li><strong>Verify free text.</strong> Notes, comments and other free-text columns are flagged CANNOT VERIFY (with any concrete pattern hits inside them listed as extra evidence), and long, sentence-like values in unlabelled columns are treated the same way. A person must read them.</li>
+  <li><strong>Guarantee the ZIP list is current.</strong> The bundled restricted-prefix list is the 17 prefixes published by the U.S. Department of Health and Human Services in its guidance of November 26, 2012, derived from the 2000 Census. HHS warns in that same guidance not to rely on the list if more current Census data is available. A prefix that is not in the list is reported as "not flagged by the bundled 2000-Census list — not verified against current Census data", never as verified safe.</li>
+  <li><strong>Find identifiers hiding under renamed columns.</strong> Column-name detection is a heuristic; renamed, abbreviated or non-English column names can evade the name-based classes. The value-pattern scans run on every unlabelled column as a backstop, but classes (H)–(M), (P) and (Q) have no value pattern to scan for.</li>
+  <li><strong>Read anything but structured tables</strong> with one declared delimiter (comma by default; tab with <code>--delimiter "\t"</code>). No spreadsheets, no databases, no images, no free-text documents.</li>
+  <li><strong>Make medical judgements of any kind</strong> — no diagnosis, no staging, no treatment or dose output. It looks at identifier-shaped columns only. It is not a medical device.</li>
+  <li><strong>Certify a transformed file.</strong> <code>apply</code> performs the mechanical fixes on the columns you declared. It does not look at undeclared columns, it does not read free text for you, and the remaining classes and conditions still apply to the output.</li>
+</ul>
+
+<p>The full limits list is in the
+<a href="https://github.com/RakTikoo/safeharbor-check">repository README</a>.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/safeharbor-check">safeharbor-check by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

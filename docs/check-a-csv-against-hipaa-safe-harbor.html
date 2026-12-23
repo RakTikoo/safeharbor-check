@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check a CSV against the HIPAA Safe Harbor identifier classes — safeharbor-check by RakTikoo</title>
+<meta name="description" content="How to check a structured CSV against the 18 HIPAA Safe Harbor identifier classes with safeharbor-check by RakTikoo: run the check, read the per-class results and the CANNOT VERIFY items, then apply the mechanical fixes to declared columns only. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to check a CSV against the HIPAA Safe Harbor identifier classes</h1>
+
+<p>The Safe Harbor method in 45 CFR 164.514(b)(2) lists 18 identifier
+classes, (A)–(R), that must be removed. Some of that check is
+mechanical — a date more precise than a year, a ZIP code longer than
+three digits, an age over 89 — and some of it is not, and an honest
+checker has to say which is which. This page is the procedure with
+<a href="https://github.com/RakTikoo/safeharbor-check">safeharbor-check
+by RakTikoo</a> as the worked example. It is a checker, not a
+certifying tool: a clean report does not mean a file meets HIPAA
+requirements. Research/educational tool; not a medical device; not
+legal advice.</p>
+
+<h2>1. Install safeharbor-check</h2>
+
+<pre><code>pip install safeharbor-check</code></pre>
+
+<p>(Python 3.10+, standard library only, fully offline. From source:
+<code>pip install git+https://github.com/RakTikoo/safeharbor-check</code>.)</p>
+
+<h2>2. Run the check</h2>
+
+<pre><code>safeharbor-check check FILE [--report FILE] [--delimiter CHAR]</code></pre>
+
+<p>The repository ships <code>examples/patients_fake.csv</code>, a
+small file of entirely fake patients. A real run prints (excerpted
+here as in the README; the full report is in
+<code>examples/patients_fake_report.txt</code> in the repository,
+including the residual-risk note and the ZIP-list limit, which appear
+in every report):</p>
+
+<pre><code>$ safeharbor-check check examples/patients_fake.csv
+safeharbor-check -- Safe Harbor checker report
+file checked : examples/patients_fake.csv
+rows         : 3
+columns      : 9
+...
+PER-CLASS RESULTS (A)-(R)
+  (A) Names
+       checkable: checked by column name only -- values cannot be told apart mechanically
+       [VIOLATION] column 'patient_name': column name indicates this identifier class; ...
+  (B) Geographic subdivisions smaller than a state (address, city, county, ZIP, geocodes)
+       checkable: checked by column name and by value patterns/rules
+       [VIOLATION] column 'zip_code': ZIP values longer than 3 digits: ['94110', '03601', '05401'] (3 row(s)); ...
+  (C) Dates (all elements except year) and ages over 89
+       [VIOLATION] column 'admission_date': date values more precise than year: ['2021-03-04', 'March 4, 2020', '2019-11-20']; ...
+       [VIOLATION] column 'age': age value(s) over 89 not aggregated to '90+': ['95'] (1 row(s))
+  (D) Telephone numbers
+       [VIOLATION] column 'phone_number': values matching this identifier class: ['555-123-4567', ...] (3 row(s))
+  ...
+  (R) Any other unique identifying number, characteristic, or code
+       checkable: cannot be verified mechanically
+       [CANNOT_VERIFY] column 'clinician_notes': free-text column: cannot verify -- manual review required
+       [CANNOT_VERIFY] column '(whole file)': class (R) ... cannot be verified mechanically; ...
+
+SUMMARY
+  violations found        : 5
+  verdict                 : VIOLATIONS FOUND -- the file fails mechanical checks listed above.</code></pre>
+
+<p>That run exits with code 1. The <code>check</code> exit codes:</p>
+
+<table>
+  <tr><th>Exit code</th><th>Meaning</th><th>What to do</th></tr>
+  <tr><td>0</td><td>No mechanical violations found and no column left unverified.</td><td>Still read the standing class-(R) / actual-knowledge note in the report.</td></tr>
+  <tr><td>1</td><td>Violations found.</td><td>Fix the columns the report names, or transform them with <code>apply</code>.</td></tr>
+  <tr><td>3</td><td>No violations, but at least one column cannot be verified mechanically (free text, or a ZIP prefix the bundled list cannot settle).</td><td>A person must review those columns.</td></tr>
+</table>
+
+<h2>3. Apply the mechanical fixes — declared columns only</h2>
+
+<p><code>apply</code> fixes only the columns you declare. Here it
+also drops the three declared identifier columns:</p>
+
+<pre><code>$ safeharbor-check apply examples/patients_fake.csv \
+      --out examples/patients_fake_transformed.csv \
+      --dates admission_date --zips zip_code --ages age \
+      --drop patient_name,phone_number,clinician_notes
+wrote examples/patients_fake_transformed.csv (3 rows, 6 columns)
+transform log: examples/patients_fake_transformed.csv.log.txt</code></pre>
+
+<pre><code>study_id,admission_date,zip_code,age,state,site_label
+S-001,2021,941,90+,CA,"alpha, ward 3"
+S-002,2020,000,42,VT,"beta, ward 1"
+S-003,2019,054,67,VT,"beta, ward 2"</code></pre>
+
+<p>Note <code>03601 → 000</code>: prefix 036 is one of the restricted
+prefixes whose combined population is 20,000 or fewer. Columns that
+were not declared (<code>study_id</code>, <code>state</code>,
+<code>site_label</code>) are copied through byte-for-value unchanged
+— and the transform log says, again, that running <code>apply</code>
+certifies nothing and that undeclared columns were not examined.
+<code>apply</code> refuses to run with no declared columns, refuses
+columns that are not in the file, and refuses values it cannot read
+(an unparseable date or ZIP in a declared column is a clean error,
+never a guess).</p>
+
+<h2>Honest limits</h2>
+
+<p>Free-text columns, class (R), and the rule's "no actual knowledge"
+condition are reported as CANNOT VERIFY in every report and are never
+reported as passing. The bundled restricted-ZIP-prefix list is the
+one HHS published on November 26, 2012, derived from the 2000 Census,
+and the tool states that vintage in every report. The full limits
+list is on the <a href="index.html">index page</a> and in the
+<a href="https://github.com/RakTikoo/safeharbor-check">repository</a>;
+the test numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/safeharbor-check">safeharbor-check by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

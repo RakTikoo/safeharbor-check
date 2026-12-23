@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results — safeharbor-check by RakTikoo</title>
+<meta name="description" content="safeharbor-check's own numbers, taken from the repository README on 2026-12-22: 48 tests, 18 Safe Harbor identifier classes (A)–(R), and the 17 restricted ZIP prefixes in the bundled HHS list; version 0.1.0.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Measured results</h1>
+
+<p>These are safeharbor-check's own numbers, taken from the
+<a href="https://github.com/RakTikoo/safeharbor-check">repository</a>
+README on 2026-12-22 (safeharbor-check 0.1.0).</p>
+
+<h2>The counts</h2>
+
+<table>
+  <tr><th>Measure</th><th>Count</th></tr>
+  <tr><td>Tests (stdlib <code>unittest</code>)</td><td>48</td></tr>
+  <tr><td>Safe Harbor identifier classes covered, (A)–(R)</td><td>18</td></tr>
+  <tr><td>Restricted ZIP prefixes in the bundled HHS list</td><td>17</td></tr>
+  <tr><td>Version the README's release links point to</td><td>0.1.0</td></tr>
+</table>
+
+<pre><code>$ python3 run_tests.py</code></pre>
+
+<p>Per the README, the 48 tests cover: one synthetic fixture per
+mechanically checkable rule — precise dates vs bare years, ZIP-5 /
+ZIP+4 / restricted 3-digit prefixes / <code>000</code>, ages 89 vs 90
+vs the <code>90+</code> aggregate, SSN / phone / email / URL / IP
+patterns (including patterns hiding in unlabelled columns), each
+name-only class, free text reported CANNOT VERIFY and never passing,
+a clean file passing the mechanical checks while still carrying the
+residual-risk note — plus <code>apply</code>-mode correctness
+(dates→year, <code>94110→941</code>, <code>03601→000</code>,
+<code>95→90+</code>, declared drops), proof that <code>apply</code>
+never touches undeclared columns, and its refusal rules.</p>
+
+<p>The shipped demo file, <code>examples/patients_fake.csv</code>
+(3 rows, 9 columns, entirely fake patients), produces 5 violations
+and exit code 1, per the README's demo.</p>
+
+<h2>What is not measured</h2>
+
+<ul>
+  <li><strong>No compliance rate is claimed.</strong> This is a checker, not a certifying tool; the tests pin the mechanical rules, and nothing here measures whether any real file meets HIPAA requirements. Class (R) and the "no actual knowledge" condition cannot be verified mechanically and are always reported CANNOT VERIFY.</li>
+  <li><strong>The ZIP list's currency is not measured — it is dated.</strong> The bundled restricted-prefix list is the 17 prefixes HHS published on November 26, 2012, derived from the 2000 Census. Per the README, no complete, updated restricted list based on a later census was found published by HHS or the Census Bureau as of 2026-11-17.</li>
+  <li>The test fixtures are the project's own synthetic files. They pin the behaviour the rules describe; they are not evidence about real datasets.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/safeharbor-check">safeharbor-check by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
