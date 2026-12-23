@@ -20,8 +20,10 @@ declare, and nothing else. A checker, not a certifying tool.
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/safeharbor-check
+pip install safeharbor-check
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/safeharbor-check`
 
 This provides the `safeharbor-check` command.
 

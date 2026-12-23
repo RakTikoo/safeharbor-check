@@ -28,7 +28,7 @@ may keep the **first three digits** if the combined population of that
 three-digit area is **more than 20,000** (otherwise the prefix becomes
 **000**), and ages over 89 are aggregated as **90 or older**.
 
-**Quick install:** `pip install git+https://github.com/RakTikoo/safeharbor-check`
+**Quick install:** `pip install safeharbor-check`
 (Python 3.10+, no dependencies, runs offline). Details under
 [Install](#install).
 
@@ -103,8 +103,10 @@ certifies nothing and that undeclared columns were not examined.
 ## Install
 
 ```console
-$ pip install git+https://github.com/RakTikoo/safeharbor-check
+$ pip install safeharbor-check
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/safeharbor-check`
 
 Python ≥ 3.10, standard library only, fully offline.
 
