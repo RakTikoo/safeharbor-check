@@ -75,6 +75,20 @@ SUMMARY
 including the residual-risk note and the ZIP-list limit, which appear
 in **every** report.)
 
+The same three fake patients are also provided tab-separated as
+[`examples/patients_fake.tsv`](examples/patients_fake.tsv), so the two
+forms can be compared directly:
+
+```console
+$ safeharbor-check check examples/patients_fake.tsv --delimiter "\t"
+```
+
+This gives the same per-class results, the same violation count (5) and
+the same exit code (1) as the comma demo above; the only difference is
+the declared delimiter, which the report names in its header. The full
+report is stored in
+[`examples/patients_fake_tsv_report.txt`](examples/patients_fake_tsv_report.txt).
+
 `apply` fixes only the columns you declare — here it also drops the
 three declared identifier columns:
 
