@@ -486,6 +486,32 @@ class DelimiterTests(unittest.TestCase):
             self.assertEqual(report.read_text(encoding="utf-8"), proc.stdout)
             self.assertIn("delimiter    : ','\n", proc.stdout)
 
+    def test_tsv_example_matches_csv_example(self):
+        # run_cli uses the repo root as cwd, so relative paths appear in
+        # the report header exactly as the stored demo does.
+        csv_proc = run_cli("check", "examples/patients_fake.csv")
+        tsv_proc = run_cli("check", "examples/patients_fake.tsv", "--delimiter", r"\t")
+
+        # Same verdict and exit code as the comma demo.
+        self.assertEqual(csv_proc.returncode, 1, csv_proc.stderr)
+        self.assertEqual(tsv_proc.returncode, csv_proc.returncode, tsv_proc.stderr)
+        self.assertIn("violations found        : 5", tsv_proc.stdout)
+
+        # The per-class results are identical; only the two header lines
+        # (file name and declared delimiter) differ.
+        def body(text):
+            return "\n".join(
+                line for line in text.splitlines()
+                if not line.startswith("file checked :")
+                and not line.startswith("delimiter    :"))
+
+        self.assertEqual(body(tsv_proc.stdout), body(csv_proc.stdout))
+
+        # The stored TSV report is the real output, byte for byte.
+        self.assertEqual(
+            tsv_proc.stdout,
+            (ROOT / "examples/patients_fake_tsv_report.txt").read_text(encoding="utf-8"))
+
     def test_read_csv_does_not_guess_tabs(self):
         with tempfile.TemporaryDirectory() as td:
             src = Path(td) / "input.tsv"
