@@ -66,6 +66,16 @@ ZIP_LIST_WARNING = (
     "current Census data', never as verified safe."
 )
 
+ZIP_LIST_WARNING_CUSTOM = (
+    "ZIP LIST LIMIT: a user-supplied restricted-prefix list is in use "
+    "instead of the bundled HHS 2012 / 2000-Census list. This tool "
+    "does not verify that the supplied list is current or complete. "
+    "A ZIP prefix that is NOT in the list used is therefore reported "
+    "as 'not flagged by the list used -- not verified against current "
+    "Census data', never as verified safe. This tool certifies nothing, "
+    "with any list."
+)
+
 
 class SafeHarborError(Exception):
     """A clean, user-facing error (never a traceback)."""
@@ -91,6 +101,56 @@ def load_restricted_zip3():
     return frozenset(prefixes), (
         "HHS guidance, November 26, 2012 (2000 Census ZCTAs; "
         "67 FR 53182, 53233-53234)")
+
+
+def load_zip3_list(path=None):
+    """Load the bundled list, or a user-supplied list when path is given.
+
+    Returns (prefixes, source_description, bundled, display_name).
+    A missing or malformed custom file is a clean error; the bundled
+    list is never used as a silent fallback.
+    """
+    if path is None:
+        prefixes, src = load_restricted_zip3()
+        return prefixes, src, True, None
+    prefixes = _load_custom_zip3(path)
+    name = Path(path).name
+    return prefixes, name, False, name
+
+
+def _load_custom_zip3(path):
+    """Parse a user-supplied ZIP3 CSV in the same shape as the bundled file."""
+    p = Path(path)
+    if not p.is_file():
+        raise SafeHarborError(f"ZIP3 list file not found: {path}")
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise SafeHarborError(f"ZIP3 list {path} is not UTF-8 text: {exc}")
+    except OSError as exc:
+        raise SafeHarborError(f"cannot read ZIP3 list {path}: {exc}")
+    prefixes = []
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#") or line == "zip3":
+            continue
+        if not RE_ZIP3.match(line):
+            raise SafeHarborError(
+                f"malformed ZIP3 list {path}: line {lineno} is not a "
+                f"3-digit prefix: {line!r}")
+        prefixes.append(line)
+    if not prefixes:
+        raise SafeHarborError(
+            f"malformed ZIP3 list {path}: no 3-digit prefixes found")
+    return frozenset(prefixes)
+
+
+def _zip_list_banner(prefixes, src, bundled, display_name):
+    if bundled:
+        return (ZIP_LIST_WARNING,
+                f"Bundled restricted ZIP prefixes: {len(prefixes)} ({src}).")
+    return (ZIP_LIST_WARNING_CUSTOM,
+            f"Restricted ZIP prefixes: {len(prefixes)} ({display_name}).")
 
 
 # ---------------------------------------------------------------------------
@@ -350,8 +410,8 @@ def _first_hits(values, regex, limit=3):
     return hits[:limit], len(hits)
 
 
-def check_data(fieldnames, rows):
-    restricted, _src = load_restricted_zip3()
+def check_data(fieldnames, rows, *, zip3_list=None):
+    restricted, _src, bundled, _name = load_zip3_list(zip3_list)
     result = CheckResult(rows=len(rows), columns=list(fieldnames))
     add = result.findings.append
 
@@ -424,18 +484,28 @@ def check_data(fieldnames, rows):
                             f"digits may be kept, and only under the "
                             f"population rule"))
             if three_restricted:
+                list_phrase = ("the bundled restricted list" if bundled
+                               else "the restricted list used")
                 add(Finding("B", col, "VIOLATION",
                             f"3-digit ZIP prefix(es) {sorted(set(three_restricted))} "
-                            f"are in the bundled restricted list (combined "
+                            f"are in {list_phrase} (combined "
                             f"population 20,000 or fewer) and must be "
                             f"changed to 000"))
             if three_other:
-                add(Finding("B", col, "CANNOT_VERIFY",
-                            f"3-digit ZIP prefix(es) "
-                            f"{sorted(set(three_other))[:5]} are not in the "
-                            f"bundled restricted list, but that list is "
-                            f"from the 2000 Census -- not verified against "
-                            f"current Census data"))
+                if bundled:
+                    detail = (
+                        f"3-digit ZIP prefix(es) "
+                        f"{sorted(set(three_other))[:5]} are not in the "
+                        f"bundled restricted list, but that list is "
+                        f"from the 2000 Census -- not verified against "
+                        f"current Census data")
+                else:
+                    detail = (
+                        f"3-digit ZIP prefix(es) "
+                        f"{sorted(set(three_other))[:5]} are not flagged "
+                        f"by the list used -- not verified against "
+                        f"current Census data")
+                add(Finding("B", col, "CANNOT_VERIFY", detail))
             if weird:
                 add(Finding("B", col, "VIOLATION",
                             f"values that are not 3-digit, 5-digit or "
@@ -572,8 +642,10 @@ def check_data(fieldnames, rows):
     return result
 
 
-def format_report(result, source_name, *, delimiter=None):
-    restricted, src = load_restricted_zip3()
+def format_report(result, source_name, *, delimiter=None, zip3_list=None):
+    restricted, src, bundled, display_name = load_zip3_list(zip3_list)
+    warning, list_line = _zip_list_banner(
+        restricted, src, bundled, display_name)
     lines = []
     lines.append("safeharbor-check -- Safe Harbor checker report")
     lines.append(f"file checked : {source_name}")
@@ -594,9 +666,8 @@ def format_report(result, source_name, *, delimiter=None):
     lines.append("")
     lines.append(RESIDUAL_RISK_NOTE)
     lines.append("")
-    lines.append(ZIP_LIST_WARNING)
-    lines.append(f"Bundled restricted ZIP prefixes: {len(restricted)} "
-                 f"({src}).")
+    lines.append(warning)
+    lines.append(list_line)
     lines.append("")
     lines.append("PER-CLASS RESULTS (A)-(R)")
     by_letter = {}
@@ -680,22 +751,23 @@ def date_to_year(value, column):
         f"MM.DD.YYYY, ISO date-times, or a bare year.")
 
 
-def zip_transform(value, restricted):
+def zip_transform(value, restricted, *, bundled=True):
     v = value.strip()
     if not v:
         return "", "empty, left empty"
     if v == "000":
         return "000", "already 000"
+    list_phrase = ("the bundled restricted list" if bundled
+                   else "the restricted list used")
     if RE_ZIP5.match(v):
         prefix = v[:3]
         if prefix in restricted:
-            return "000", (f"{v} -> 000 (prefix {prefix} is in the "
-                           f"bundled restricted list)")
+            return "000", (f"{v} -> 000 (prefix {prefix} is in "
+                           f"{list_phrase})")
         return prefix, f"{v} -> {prefix} (first three digits kept)"
     if RE_ZIP3.match(v):
         if v in restricted:
-            return "000", (f"{v} -> 000 (prefix is in the bundled "
-                           f"restricted list)")
+            return "000", (f"{v} -> 000 (prefix is in {list_phrase})")
         return v, f"{v} kept as a 3-digit prefix"
     raise SafeHarborError(
         f"cannot read ZIP value {value!r}: expected 5 digits, "
@@ -730,8 +802,8 @@ class ApplyResult:
 
 
 def apply_data(fieldnames, rows, *, date_cols=(), zip_cols=(), age_cols=(),
-               drop_cols=()):
-    restricted, src = load_restricted_zip3()
+               drop_cols=(), zip3_list=None):
+    restricted, src, bundled, display_name = load_zip3_list(zip3_list)
     declared = {}
     for c in date_cols:
         declared[c] = "date"
@@ -767,7 +839,7 @@ def apply_data(fieldnames, rows, *, date_cols=(), zip_cols=(), age_cols=(),
                     counts["date"] += 1
                 new[col] = new_v
             elif role == "zip":
-                new_v, why = zip_transform(v, restricted)
+                new_v, why = zip_transform(v, restricted, bundled=bundled)
                 if new_v != v:
                     counts["zip"] += 1
                     if new_v == "000":
@@ -808,8 +880,10 @@ def apply_data(fieldnames, rows, *, date_cols=(), zip_cols=(), age_cols=(),
     log.append(f"  age values changed      : {counts['age']}")
     log.append(f"  rows in / out           : {len(rows)} / {len(out_rows)}")
     log.append("")
-    log.append(ZIP_LIST_WARNING)
-    log.append(f"Bundled restricted ZIP prefixes: {len(restricted)} ({src}).")
+    warning, list_line = _zip_list_banner(
+        restricted, src, bundled, display_name)
+    log.append(warning)
+    log.append(list_line)
     log.append("")
     log.append(RESIDUAL_RISK_NOTE)
     log.append("")
