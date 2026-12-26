@@ -2,6 +2,7 @@
 
 Subcommands:
   safeharbor-check check FILE [--report FILE] [--delimiter CHAR]
+                         [--zip3-list FILE]
       Audit a CSV against the Safe Harbor identifier classes
       (45 CFR 164.514(b)(2)) and print a per-class report.
       Exit codes: 0 = no mechanical violations and nothing left
@@ -10,7 +11,7 @@ Subcommands:
       columns cannot be verified mechanically.
 
   safeharbor-check apply FILE --out FILE [--log FILE]
-                         [--delimiter CHAR]
+                         [--delimiter CHAR] [--zip3-list FILE]
                          [--dates COL,...] [--zips COL,...]
                          [--ages COL,...] [--drop COL,...]
       Apply the mechanical fixes, but ONLY to declared columns:
@@ -68,13 +69,18 @@ def build_parser():
         command.add_argument(
             "--delimiter", default=None, metavar="CHAR",
             help=r"declared field separator (default: comma); use \t for tab")
+        command.add_argument(
+            "--zip3-list", default=None, metavar="FILE",
+            help="CSV of restricted 3-digit ZIP prefixes, used instead "
+                 "of the bundled HHS list")
     return parser
 
 
 def cmd_check(args):
     fieldnames, rows = core.read_csv(args.file, delimiter=args.delimiter or ",")
-    result = core.check_data(fieldnames, rows)
-    report = core.format_report(result, args.file, delimiter=args.delimiter)
+    result = core.check_data(fieldnames, rows, zip3_list=args.zip3_list)
+    report = core.format_report(
+        result, args.file, delimiter=args.delimiter, zip3_list=args.zip3_list)
     print(report, end="")
     if args.report:
         Path(args.report).write_text(report, encoding="utf-8")
@@ -87,7 +93,8 @@ def cmd_apply(args):
     result = core.apply_data(
         fieldnames, rows,
         date_cols=_split(args.dates), zip_cols=_split(args.zips),
-        age_cols=_split(args.ages), drop_cols=_split(args.drop))
+        age_cols=_split(args.ages), drop_cols=_split(args.drop),
+        zip3_list=args.zip3_list)
     core.write_csv(args.out, result.fieldnames, result.rows,
                    delimiter=args.delimiter or ",")
     if args.delimiter is not None:

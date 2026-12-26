@@ -158,8 +158,9 @@ scoop install safeharbor-check
 
 ```
 safeharbor-check check FILE [--report FILE] [--delimiter CHAR]
+                       [--zip3-list FILE]
 safeharbor-check apply FILE --out FILE [--log FILE]
-                       [--delimiter CHAR]
+                       [--delimiter CHAR] [--zip3-list FILE]
                        [--dates COL,...] [--zips COL,...]
                        [--ages COL,...] [--drop COL,...]
 ```
@@ -238,6 +239,15 @@ detected*, never *proven absent*.
   2000-Census list — not verified against current Census data"*,
   never as verified safe. If a current list matters to you, check the
   prefixes in your data against current Census data yourself.
+  To use a list you supply, pass `--zip3-list FILE` on `check` or
+  `apply`. The file is a CSV in the same shape as the bundled one: a
+  3-digit prefix per row. That list is then used instead of the
+  bundled one, and the report and transform log name the file and how
+  many prefixes it holds. A missing or malformed file is an error;
+  the tool never falls back to the bundled list. A prefix not in the
+  list used is reported as *"not flagged by the list used — not
+  verified against current Census data"*, never as safe. This tool
+  certifies nothing, with any list.
 - **Free text is out of scope for verification.** Notes, comments and
   other free-text columns are flagged CANNOT VERIFY (with any concrete
   pattern hits inside them listed as extra evidence), and long,

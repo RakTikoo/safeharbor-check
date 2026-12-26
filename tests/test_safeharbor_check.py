@@ -522,5 +522,128 @@ class DelimiterTests(unittest.TestCase):
             self.assertEqual(fields, ["age", "state"])
 
 
+def write_zip3_list(path, prefixes, header=True):
+    lines = ["# synthetic restricted prefixes for tests"]
+    if header:
+        lines.append("zip3")
+    lines.extend(prefixes)
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class Zip3ListOptionTests(unittest.TestCase):
+    def test_custom_list_flags_prefix_bundled_list_does_not(self):
+        # 941 is not in the bundled HHS list.
+        with tempfile.TemporaryDirectory() as td:
+            listing = Path(td) / "custom_zip3.csv"
+            write_zip3_list(listing, ["941"])
+            r = core.check_data(["zip_code"], [{"zip_code": "941"}],
+                                zip3_list=listing)
+            self.assertIn("VIOLATION", statuses(r, "B", "zip_code"))
+            bundled = core.check_data(["zip_code"], [{"zip_code": "941"}])
+            self.assertEqual(statuses(bundled, "B", "zip_code"),
+                             ["CANNOT_VERIFY"])
+
+    def test_custom_list_does_not_flag_prefix_bundled_list_does(self):
+        # 036 is in the bundled HHS list; a custom list without it
+        # must not treat 036 as restricted.
+        with tempfile.TemporaryDirectory() as td:
+            listing = Path(td) / "custom_zip3.csv"
+            write_zip3_list(listing, ["941"])
+            r = core.check_data(["zip_code"], [{"zip_code": "036"}],
+                                zip3_list=listing)
+            self.assertEqual(statuses(r, "B", "zip_code"), ["CANNOT_VERIFY"])
+            detail = [f.detail for f in r.findings if f.column == "zip_code"][0]
+            self.assertIn("not flagged by the list used", detail)
+            self.assertIn("not verified against current Census data", detail)
+            self.assertNotIn("safe", detail.lower())
+            bundled = core.check_data(["zip_code"], [{"zip_code": "036"}])
+            self.assertIn("VIOLATION", statuses(bundled, "B", "zip_code"))
+
+    def test_report_names_the_custom_list(self):
+        with tempfile.TemporaryDirectory() as td:
+            listing = Path(td) / "my_restricted.csv"
+            write_zip3_list(listing, ["941", "100"])
+            r = core.check_data(["zip_code"], [{"zip_code": "000"}],
+                                zip3_list=listing)
+            report = core.format_report(r, "x.csv", zip3_list=listing)
+            self.assertIn("my_restricted.csv", report)
+            self.assertIn("Restricted ZIP prefixes: 2 (my_restricted.csv).",
+                          report)
+            self.assertIn("not flagged by the list used", report)
+            self.assertNotIn("Bundled restricted ZIP prefixes:", report)
+
+    def test_malformed_zip3_list_is_an_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            listing = Path(td) / "bad.csv"
+            listing.write_text("zip3\n94110\n", encoding="utf-8")
+            with self.assertRaises(core.SafeHarborError) as ctx:
+                core.load_zip3_list(listing)
+            self.assertIn("malformed", str(ctx.exception).lower())
+            src = Path(td) / "in.csv"
+            write_csv(src, ["zip_code"], [{"zip_code": "000"}])
+            proc = run_cli("check", str(src), "--zip3-list", str(listing))
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("error:", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+            self.assertNotIn("Bundled restricted ZIP prefixes:", proc.stdout)
+
+    def test_missing_zip3_list_is_an_error_never_falls_back(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "in.csv"
+            write_csv(src, ["zip_code"], [{"zip_code": "036"}])
+            missing = Path(td) / "no_such_list.csv"
+            proc = run_cli("check", str(src), "--zip3-list", str(missing))
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("error:", proc.stderr)
+            self.assertIn("not found", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+            self.assertEqual(proc.stdout, "")
+
+    def test_apply_uses_custom_list_and_log_names_it(self):
+        with tempfile.TemporaryDirectory() as td:
+            listing = Path(td) / "custom_zip3.csv"
+            write_zip3_list(listing, ["941"])
+            out = core.apply_data(
+                ["zip_code"], [{"zip_code": "94110"}, {"zip_code": "03601"}],
+                zip_cols=("zip_code",), zip3_list=listing)
+            self.assertEqual(out.rows[0]["zip_code"], "000")
+            self.assertEqual(out.rows[1]["zip_code"], "036")
+            log = "\n".join(out.log_lines)
+            self.assertIn("custom_zip3.csv", log)
+            self.assertIn("Restricted ZIP prefixes: 1 (custom_zip3.csv).", log)
+            self.assertIn("not flagged by the list used", log)
+
+    def test_cli_custom_list_on_check_and_apply(self):
+        with tempfile.TemporaryDirectory() as td:
+            listing = Path(td) / "custom_zip3.csv"
+            write_zip3_list(listing, ["941"])
+            src = Path(td) / "in.csv"
+            write_csv(src, ["zip_code"], [{"zip_code": "941"}])
+            proc = run_cli("check", str(src), "--zip3-list", str(listing))
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("custom_zip3.csv", proc.stdout)
+            self.assertIn("Restricted ZIP prefixes: 1 (custom_zip3.csv).",
+                          proc.stdout)
+
+            apply_src = Path(td) / "apply.csv"
+            write_csv(apply_src, ["zip_code"], [{"zip_code": "94110"}])
+            out = Path(td) / "out.csv"
+            proc = run_cli("apply", str(apply_src), "--out", str(out),
+                           "--zips", "zip_code", "--zip3-list", str(listing))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("000", out.read_text(encoding="utf-8"))
+            log = Path(str(out) + ".log.txt").read_text(encoding="utf-8")
+            self.assertIn("Restricted ZIP prefixes: 1 (custom_zip3.csv).", log)
+
+    def test_without_option_bundled_list_behaviour_is_unchanged(self):
+        r = core.check_data(["zip_code"], [{"zip_code": "036"}])
+        self.assertIn("VIOLATION", statuses(r, "B", "zip_code"))
+        r = core.check_data(["zip_code"], [{"zip_code": "941"}])
+        self.assertEqual(statuses(r, "B", "zip_code"), ["CANNOT_VERIFY"])
+        report = core.format_report(r, "x.csv")
+        self.assertIn("Bundled restricted ZIP prefixes: 17", report)
+        self.assertIn("bundled 2000-Census list", report)
+
+
 if __name__ == "__main__":
     unittest.main()
