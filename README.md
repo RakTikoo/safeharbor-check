@@ -244,10 +244,14 @@ detected*, never *proven absent*.
   sentence-like values in unlabelled columns are treated the same way.
   A person must read them.
 - **Column-name detection is a heuristic.** Renamed, abbreviated or
-  non-English column names can evade the name-based classes. The
-  value-pattern scans (SSN, email, phone, URL, IP, precise dates) run
-  on every unlabelled column as a backstop, but classes (H)–(M), (P)
-  and (Q) have no value pattern to scan for.
+  non-English column names can evade the name-based classes. The name
+  hints cover English plus common Spanish and French aliases (dates,
+  names, address parts, phone, email, SSN and the identifier classes),
+  matched case-insensitively and accent-insensitively; other languages
+  and other spellings are still not covered. The value-pattern scans
+  (SSN, email, phone, URL, IP, precise dates) run on every unlabelled
+  column as a backstop, but classes (H)–(M), (P) and (Q) have no value
+  pattern to scan for.
 - **Structured tables with one declared delimiter only** (comma by
   default; tab-separated files are supported with `--delimiter "\t"`).
   No spreadsheets, no databases, no images,

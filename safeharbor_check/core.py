@@ -26,6 +26,7 @@ import csv
 import io
 import ipaddress
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -130,30 +131,60 @@ FREE_TEXT_HINTS = (
 )
 
 # Column-name hints per class letter. Matching is on the normalised name
-# (lowercase, non-alphanumerics collapsed to underscores).
+# (lowercase, accents stripped, non-alphanumerics collapsed to underscores).
+# Spanish and French aliases map to the same classes as their English
+# equivalents; each alias appears in exactly one class.
 NAME_HINTS = {
     "A": ("name", "patient_name", "first_name", "last_name", "full_name",
-          "middle_name", "maiden"),
+          "middle_name", "maiden",
+          "nombre", "nombres", "apellido", "apellidos", "nombre_completo",
+          "nom", "prenom", "nom_complet"),
     "B": ("address", "street", "city", "county", "precinct", "zip",
           "postal", "geocode", "latitude", "longitude", "lat", "lon",
-          "lng"),
+          "lng",
+          "direccion", "ciudad", "municipio", "provincia", "departamento",
+          "codigo_postal", "adresse", "ville", "departement",
+          "code_postal"),
     "C": ("date", "dob", "birth", "admission", "discharge", "visit_date",
-          "age"),
-    "D": ("phone", "telephone", "mobile", "cell_phone"),
+          "age",
+          "fecha", "fecha_nacimiento", "fecha_de_nacimiento", "fecha_nac",
+          "date_naissance", "date_de_naissance", "naissance"),
+    "D": ("phone", "telephone", "mobile", "cell_phone",
+          "telefono", "celular", "movil", "tfno", "telefono_fijo",
+          "numero_de_telefono"),
     "E": ("fax",),
-    "F": ("email", "e_mail"),
-    "G": ("ssn", "social_security"),
-    "H": ("mrn", "medical_record", "med_record"),
+    "F": ("email", "e_mail",
+          "correo", "correo_electronico", "courriel",
+          "courriel_electronique"),
+    "G": ("ssn", "social_security",
+          "seguro_social", "numero_de_seguro_social", "securite_sociale",
+          "numero_de_securite_sociale"),
+    "H": ("mrn", "medical_record", "med_record",
+          "historia_clinica", "numero_de_historia", "numero_historia",
+          "dossier_medical", "numero_de_dossier"),
     "I": ("health_plan", "beneficiary", "insurance_id", "member_id",
-          "policy_number"),
-    "J": ("account", "acct"),
-    "K": ("certificate", "license", "licence"),
-    "L": ("vehicle", "vin", "plate"),
-    "M": ("device", "serial"),
-    "N": ("url", "website", "web_address"),
-    "O": ("ip_address", "ip_addr"),
-    "P": ("biometric", "fingerprint", "voiceprint"),
-    "Q": ("photo", "photograph", "image_file", "face"),
+          "policy_number",
+          "afiliado", "numero_de_afiliado", "beneficiario",
+          "numero_de_beneficiario", "beneficiaire", "numero_de_beneficiaire",
+          "mutuelle"),
+    "J": ("account", "acct",
+          "cuenta", "numero_de_cuenta", "compte", "numero_de_compte"),
+    "K": ("certificate", "license", "licence",
+          "licencia", "permiso", "certificado", "permis",
+          "permis_de_conduire", "certificat"),
+    "L": ("vehicle", "vin", "plate",
+          "vehiculo", "matricula", "placa", "patente", "vehicule",
+          "immatriculation", "plaque_immatriculation"),
+    "M": ("device", "serial",
+          "dispositivo", "numero_de_serie", "appareil"),
+    "N": ("url", "website", "web_address",
+          "sitio_web", "pagina_web", "site_web", "adresse_web"),
+    "O": ("ip_address", "ip_addr", "direccion_ip"),
+    "P": ("biometric", "fingerprint", "voiceprint",
+          "huella", "huella_dactilar", "biometria", "empreinte",
+          "empreinte_digitale", "biometrie"),
+    "Q": ("photo", "photograph", "image_file", "face",
+          "foto", "fotografia", "imagen", "photographie"),
 }
 
 CLASSES = [
@@ -200,7 +231,10 @@ CHECKABILITY_TEXT = {
 
 
 def _norm(name):
-    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    decomposed = unicodedata.normalize("NFKD", name)
+    folded = "".join(ch for ch in decomposed
+                     if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", "_", folded.lower()).strip("_")
 
 
 def _hint_class(col_norm):
