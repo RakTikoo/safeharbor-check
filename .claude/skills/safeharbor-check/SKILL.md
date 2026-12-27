@@ -92,7 +92,10 @@ by column name only, because their values have no pattern. Every report carries 
   used is reported as "not flagged by the list used — not verified
   against current Census data", never as safe.
 - Column-name detection is a heuristic: renamed, abbreviated or
-  non-English column names can evade the name-only classes. The
+  non-English column names can evade the name-only classes. The name
+  hints cover English plus common Spanish and French aliases, matched
+  case-insensitively and accent-insensitively; other languages and
+  other spellings are still not covered. The
   value-pattern scans (SSN, email, phone, URL, IP, precise dates) run
   on unlabelled columns as a backstop, but several classes have no value pattern.
 - Structured tables with one declared delimiter only (comma by default;

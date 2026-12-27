@@ -292,7 +292,7 @@ detected*, never *proven absent*.
 $ python3 run_tests.py
 ```
 
-67 tests (stdlib `unittest`): one synthetic fixture per mechanically
+72 tests (stdlib `unittest`): one synthetic fixture per mechanically
 checkable rule — precise dates vs bare years, ZIP-5 / ZIP+4 /
 restricted 3-digit prefixes / `000`, ages 89 vs 90 vs the `90+`
 aggregate, SSN / phone / email / URL / IP patterns (including patterns
