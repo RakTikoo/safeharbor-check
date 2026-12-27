@@ -178,6 +178,131 @@ class NameOnlyClassTests(unittest.TestCase):
         self.assertNotIn("VIOLATION", statuses(r, column="state"))
 
 
+class SpanishFrenchAliasTests(unittest.TestCase):
+    ALIASES = {
+        "A": ("nombre", "nombres", "apellido", "apellidos",
+              "nombre_completo", "nom", "prenom", "nom_complet"),
+        "B": ("direccion", "ciudad", "municipio", "provincia",
+              "departamento", "codigo_postal", "adresse", "ville",
+              "departement", "code_postal"),
+        "C": ("fecha", "fecha_nacimiento", "fecha_de_nacimiento",
+              "fecha_nac", "date_naissance", "date_de_naissance",
+              "naissance"),
+        "D": ("telefono", "celular", "movil", "tfno", "telefono_fijo",
+              "numero_de_telefono"),
+        "F": ("correo", "correo_electronico", "courriel",
+              "courriel_electronique"),
+        "G": ("seguro_social", "numero_de_seguro_social",
+              "securite_sociale", "numero_de_securite_sociale"),
+        "H": ("historia_clinica", "numero_de_historia",
+              "numero_historia", "dossier_medical", "numero_de_dossier"),
+        "I": ("afiliado", "numero_de_afiliado", "beneficiario",
+              "numero_de_beneficiario", "beneficiaire",
+              "numero_de_beneficiaire", "mutuelle"),
+        "J": ("cuenta", "numero_de_cuenta", "compte", "numero_de_compte"),
+        "K": ("licencia", "permiso", "certificado", "permis",
+              "permis_de_conduire", "certificat"),
+        "L": ("vehiculo", "matricula", "placa", "patente", "vehicule",
+              "immatriculation", "plaque_immatriculation"),
+        "M": ("dispositivo", "numero_de_serie", "appareil"),
+        "N": ("sitio_web", "pagina_web", "site_web", "adresse_web"),
+        "O": ("direccion_ip",),
+        "P": ("huella", "huella_dactilar", "biometria", "empreinte",
+              "empreinte_digitale", "biometrie"),
+        "Q": ("foto", "fotografia", "imagen", "photographie"),
+    }
+    SAMPLES = {
+        "A": "Fake Person",
+        "B": "28001",
+        "C": "1990-05-04",
+        "D": "555-123-4567",
+        "F": "fake.person@example.invalid",
+        "G": "123-45-6789",
+        "H": "MR-001",
+        "I": "HP-001",
+        "J": "AC-001",
+        "K": "LIC-001",
+        "L": "VIN-001",
+        "M": "SN-001",
+        "N": "https://example.invalid/x",
+        "O": "192.0.2.10",
+        "P": "FP-001",
+        "Q": "face1.jpg",
+    }
+
+    def test_each_alias_maps_to_exactly_one_class(self):
+        seen = {}
+        for letter, hints in core.NAME_HINTS.items():
+            for hint in hints:
+                self.assertNotIn(hint, seen,
+                                 f"{hint!r} in both {seen.get(hint)} and {letter}")
+                seen[hint] = letter
+        for letter, aliases in self.ALIASES.items():
+            for alias in aliases:
+                self.assertEqual(seen.get(alias), letter)
+
+    def test_each_alias_flag_its_class(self):
+        for letter, aliases in self.ALIASES.items():
+            for alias in aliases:
+                with self.subTest(alias=alias, letter=letter):
+                    r = check([{alias: self.SAMPLES[letter]}])
+                    self.assertIn("VIOLATION",
+                                  statuses(r, letter, alias))
+                    self.assertEqual(r.exit_code, 1)
+
+    def test_aliases_map_to_the_same_class_as_the_english_column(self):
+        pairs = [
+            ("nombre", "patient_name", "A", "Fake Person"),
+            ("fecha de nacimiento", "birth_date", "C", "1990-05-04"),
+            ("dirección", "street_address", "B", "1 Fake Street"),
+            ("código postal", "zip_code", "B", "28001"),
+            ("correo electrónico", "email_address", "F",
+             "fake.person@example.invalid"),
+            ("número de cuenta", "account_number", "J", "AC-001"),
+            ("numéro de compte", "account_number", "J", "AC-001"),
+            ("prénom", "first_name", "A", "Fake"),
+            ("code postal", "zip_code", "B", "75001"),
+            ("numéro de sécurité sociale", "ssn", "G", "123-45-6789"),
+            ("téléphone", "phone_number", "D", "555-123-4567"),
+            ("numéro de dossier", "medical_record_number", "H", "MR-001"),
+            ("immatriculation", "vehicle_plate", "L", "VIN-001"),
+            ("photo", "photo_file", "Q", "face1.jpg"),
+        ]
+        for alias, english, letter, value in pairs:
+            with self.subTest(alias=alias):
+                r_alias = check([{alias: value}])
+                r_english = check([{english: value}])
+                self.assertIn("VIOLATION",
+                              statuses(r_alias, letter, alias))
+                self.assertIn("VIOLATION",
+                              statuses(r_english, letter, english))
+
+    def test_aliases_are_case_and_accent_insensitive(self):
+        cases = [
+            ({"Dirección": "Calle Falsa 1"}, "B"),
+            ({"CÓDIGO POSTAL": "28001"}, "B"),
+            ({"Fecha de Nacimiento": "1990-05-04"}, "C"),
+            ({"Téléphone": "555-123-4567"}, "D"),
+            ({"Numéro de Sécurité Sociale": "123-45-6789"}, "G"),
+            ({"Prénom": "Fake"}, "A"),
+            ({"Numéro de Dossier": "MR-001"}, "H"),
+        ]
+        for row, letter in cases:
+            column = list(row)[0]
+            with self.subTest(column=column):
+                r = check([row])
+                self.assertIn("VIOLATION", statuses(r, letter, column))
+
+    def test_english_example_report_is_unchanged(self):
+        fields, rows = core.read_csv(ROOT / "examples/patients_fake.csv")
+        report = core.format_report(core.check_data(fields, rows),
+                                    "examples/patients_fake.csv")
+        self.assertEqual(
+            report,
+            (ROOT / "examples/patients_fake_report.txt").read_text(
+                encoding="utf-8"))
+
+
 class FreeTextTests(unittest.TestCase):
     def test_free_text_column_cannot_verify_never_passes(self):
         r = check([{"clinician_notes": "Seen today. Doing well."}])
