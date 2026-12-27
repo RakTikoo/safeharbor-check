@@ -734,6 +734,9 @@ def format_report(result, source_name, *, delimiter=None, zip_list=None):
             continue
         lines.append(f"  ({letter}) {title}")
         lines.append(f"       checkable: {checkability}")
+        if CHECKABILITY[letter] == "name":
+            columns = ", ".join(repr(f.column) for f in fs)
+            lines.append(f"       matched columns: {columns}")
         for f in fs:
             lines.append(f"       [{f.status}] column {f.column!r}: "
                          f"{f.detail}")
