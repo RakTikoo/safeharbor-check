@@ -158,8 +158,9 @@ scoop install safeharbor-check
 
 ```
 safeharbor-check check FILE [--report FILE] [--delimiter CHAR]
+                       [--zip3-list FILE]
 safeharbor-check apply FILE --out FILE [--log FILE]
-                       [--delimiter CHAR]
+                       [--delimiter CHAR] [--zip3-list FILE]
                        [--dates COL,...] [--zips COL,...]
                        [--ages COL,...] [--drop COL,...]
 ```
@@ -179,6 +180,24 @@ the existing comma-delimited behavior and output unchanged.
 ```console
 safeharbor-check check patients.tsv --delimiter "\t"
 safeharbor-check apply patients.tsv --out cleaned.tsv --delimiter "\t" --dates admission_date
+```
+
+By default the restricted 3-digit ZIP prefixes come from the bundled HHS
+list. `--zip3-list FILE` on either subcommand uses your own list instead:
+a CSV in the same shape as [`safeharbor_check/data/zip3_restricted_hhs.csv`](safeharbor_check/data/zip3_restricted_hhs.csv)
+— one 3-digit prefix per row, blank lines, `#` comments and a `zip3`
+header allowed. The report and the transform log name the file used and
+how many prefixes it holds. A missing, empty or malformed file (any row
+that is not a 3-digit prefix) is a one-line error and exit code 2; the
+tool never falls back to the bundled list quietly. The wording rules do
+not change with either list: a prefix that is not in the list used is
+reported as *"not flagged by the list used — not verified against current
+Census data"*, never as safe, and this tool certifies nothing with any
+list.
+
+```console
+safeharbor-check check patients.csv --zip3-list revised_zip3.csv
+safeharbor-check apply patients.csv --out cleaned.csv --zips zip_code --zip3-list revised_zip3.csv
 ```
 
 - `check` exit codes: **0** = no mechanical violations found and no
@@ -236,8 +255,11 @@ detected*, never *proven absent*.
   file, in every report, and in every transform log. A prefix that is
   not in the list is reported as *"not flagged by the bundled
   2000-Census list — not verified against current Census data"*,
-  never as verified safe. If a current list matters to you, check the
-  prefixes in your data against current Census data yourself.
+  never as verified safe. If a current list matters to you, supply your
+  own with `--zip3-list FILE` or check the prefixes in your data against
+  current Census data yourself. A supplied list is named in the report
+  and transform log, with its prefix count, and is never silently
+  replaced by the bundled list.
 - **Free text is out of scope for verification.** Notes, comments and
   other free-text columns are flagged CANNOT VERIFY (with any concrete
   pattern hits inside them listed as extra evidence), and long,
@@ -266,7 +288,7 @@ detected*, never *proven absent*.
 $ python3 run_tests.py
 ```
 
-48 tests (stdlib `unittest`): one synthetic fixture per mechanically
+67 tests (stdlib `unittest`): one synthetic fixture per mechanically
 checkable rule — precise dates vs bare years, ZIP-5 / ZIP+4 /
 restricted 3-digit prefixes / `000`, ages 89 vs 90 vs the `90+`
 aggregate, SSN / phone / email / URL / IP patterns (including patterns
@@ -275,7 +297,9 @@ reported CANNOT VERIFY and never passing, a clean file passing the
 mechanical checks while still carrying the residual-risk note — plus
 `apply`-mode correctness (dates→year, `94110→941`, `03601→000`,
 `95→90+`, declared drops), proof that `apply` never touches undeclared
-columns, and its refusal rules.
+columns, its refusal rules, and `--zip3-list` custom-list behaviour
+(custom vs bundled prefixes, list named in report and log with its
+prefix count, missing/malformed file errors, bundled output unchanged).
 
 ## Use with an AI agent
 

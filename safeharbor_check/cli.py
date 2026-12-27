@@ -2,6 +2,7 @@
 
 Subcommands:
   safeharbor-check check FILE [--report FILE] [--delimiter CHAR]
+                         [--zip3-list FILE]
       Audit a CSV against the Safe Harbor identifier classes
       (45 CFR 164.514(b)(2)) and print a per-class report.
       Exit codes: 0 = no mechanical violations and nothing left
@@ -10,7 +11,7 @@ Subcommands:
       columns cannot be verified mechanically.
 
   safeharbor-check apply FILE --out FILE [--log FILE]
-                         [--delimiter CHAR]
+                         [--delimiter CHAR] [--zip3-list FILE]
                          [--dates COL,...] [--zips COL,...]
                          [--ages COL,...] [--drop COL,...]
       Apply the mechanical fixes, but ONLY to declared columns:
@@ -68,13 +69,19 @@ def build_parser():
         command.add_argument(
             "--delimiter", default=None, metavar="CHAR",
             help=r"declared field separator (default: comma); use \t for tab")
+        command.add_argument(
+            "--zip3-list", default=None, metavar="FILE",
+            help="CSV list of restricted 3-digit ZIP prefixes to use "
+                 "instead of the bundled HHS list (same shape as the "
+                 "bundled file: one 3-digit prefix per row)")
     return parser
 
 
-def cmd_check(args):
+def cmd_check(args, zip_list=None):
     fieldnames, rows = core.read_csv(args.file, delimiter=args.delimiter or ",")
-    result = core.check_data(fieldnames, rows)
-    report = core.format_report(result, args.file, delimiter=args.delimiter)
+    result = core.check_data(fieldnames, rows, zip_list=zip_list)
+    report = core.format_report(result, args.file, delimiter=args.delimiter,
+                                zip_list=zip_list)
     print(report, end="")
     if args.report:
         Path(args.report).write_text(report, encoding="utf-8")
@@ -82,12 +89,13 @@ def cmd_check(args):
     return result.exit_code
 
 
-def cmd_apply(args):
+def cmd_apply(args, zip_list=None):
     fieldnames, rows = core.read_csv(args.file, delimiter=args.delimiter or ",")
     result = core.apply_data(
         fieldnames, rows,
         date_cols=_split(args.dates), zip_cols=_split(args.zips),
-        age_cols=_split(args.ages), drop_cols=_split(args.drop))
+        age_cols=_split(args.ages), drop_cols=_split(args.drop),
+        zip_list=zip_list)
     core.write_csv(args.out, result.fieldnames, result.rows,
                    delimiter=args.delimiter or ",")
     if args.delimiter is not None:
@@ -114,10 +122,13 @@ def main(argv=None):
         if args.delimiter is not None:
             delimiter = "\t" if args.delimiter == r"\t" else args.delimiter
             args.delimiter = core.validate_delimiter(delimiter)
+        zip_list = None
+        if args.zip3_list is not None:
+            zip_list = core.load_custom_zip3(args.zip3_list)
         if args.command == "check":
-            return cmd_check(args)
+            return cmd_check(args, zip_list)
         if args.command == "apply":
-            return cmd_apply(args)
+            return cmd_apply(args, zip_list)
     except SafeHarborError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

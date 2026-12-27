@@ -43,6 +43,14 @@ An explicitly supplied delimiter is recorded using escaped notation
 in the report header and transform log. Without the flag, existing
 comma-delimited output is unchanged.
 
+Both commands also accept `--zip3-list FILE` to use your own restricted
+3-digit ZIP prefix list instead of the bundled HHS list. The file has
+the same shape as the bundled list (one 3-digit prefix per row; blank
+lines, `#` comments and a `zip3` header allowed). The report and
+transform log name the file and its prefix count. A missing, empty or
+malformed file is a one-line error and exit 2; there is no quiet
+fallback to the bundled list.
+
 - `--dates` columns are reduced to the year; `--zips` columns to the
   first three digits (`000` for restricted prefixes); `--ages` values
   over 89 become `90+`; `--drop` columns are removed. Undeclared
@@ -79,7 +87,10 @@ by column name only, because their values have no pattern. Every report carries 
 - The bundled restricted-ZIP list is dated: the 17 prefixes published
   by HHS on November 26, 2012, from the 2000 Census. A prefix not in
   the list is reported as "not flagged by the bundled 2000-Census
-  list — not verified against current Census data", never as safe.
+  list — not verified against current Census data", never as safe. To
+  use a newer list, pass `--zip3-list FILE`; a prefix not in the list
+  used is reported as "not flagged by the list used — not verified
+  against current Census data", never as safe.
 - Column-name detection is a heuristic: renamed, abbreviated or
   non-English column names can evade the name-only classes. The
   value-pattern scans (SSN, email, phone, URL, IP, precise dates) run

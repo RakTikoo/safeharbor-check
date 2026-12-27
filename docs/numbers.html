@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Measured results — safeharbor-check by RakTikoo</title>
-<meta name="description" content="safeharbor-check's own numbers, taken from the repository README on 2026-12-22: 48 tests, 18 Safe Harbor identifier classes (A)–(R), and the 17 restricted ZIP prefixes in the bundled HHS list; version 0.1.0.">
+<meta name="description" content="safeharbor-check's own numbers, taken from the repository README on 2026-12-26: 67 tests, 18 Safe Harbor identifier classes (A)–(R), and the 17 restricted ZIP prefixes in the bundled HHS list; version 0.1.0.">
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.7rem; line-height: 1.25; }
@@ -30,7 +30,7 @@ README on 2026-12-22 (safeharbor-check 0.1.0).</p>
 
 <table>
   <tr><th>Measure</th><th>Count</th></tr>
-  <tr><td>Tests (stdlib <code>unittest</code>)</td><td>48</td></tr>
+  <tr><td>Tests (stdlib <code>unittest</code>)</td><td>67</td></tr>
   <tr><td>Safe Harbor identifier classes covered, (A)–(R)</td><td>18</td></tr>
   <tr><td>Restricted ZIP prefixes in the bundled HHS list</td><td>17</td></tr>
   <tr><td>Version the README's release links point to</td><td>0.1.0</td></tr>
@@ -38,7 +38,7 @@ README on 2026-12-22 (safeharbor-check 0.1.0).</p>
 
 <pre><code>$ python3 run_tests.py</code></pre>
 
-<p>Per the README, the 48 tests cover: one synthetic fixture per
+<p>Per the README, the 67 tests cover: one synthetic fixture per
 mechanically checkable rule — precise dates vs bare years, ZIP-5 /
 ZIP+4 / restricted 3-digit prefixes / <code>000</code>, ages 89 vs 90
 vs the <code>90+</code> aggregate, SSN / phone / email / URL / IP
@@ -48,7 +48,7 @@ a clean file passing the mechanical checks while still carrying the
 residual-risk note — plus <code>apply</code>-mode correctness
 (dates→year, <code>94110→941</code>, <code>03601→000</code>,
 <code>95→90+</code>, declared drops), proof that <code>apply</code>
-never touches undeclared columns, and its refusal rules.</p>
+never touches undeclared columns, its refusal rules, and <code>--zip3-list</code> custom-list behaviour (custom vs bundled prefixes, list named in report and log with its prefix count, missing/malformed file errors, bundled output unchanged).</p>
 
 <p>The shipped demo file, <code>examples/patients_fake.csv</code>
 (3 rows, 9 columns, entirely fake patients), produces 5 violations
