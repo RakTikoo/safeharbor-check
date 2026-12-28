@@ -317,6 +317,16 @@ class FreeTextTests(unittest.TestCase):
         self.assertEqual(f.status, "CANNOT_VERIFY")
         self.assertIn("ALSO FOUND", f.detail)
 
+    def test_name_only_report_preserves_original_headers_in_order(self):
+        result = check([{"First Name": "A", "LAST_NAME": "B", "age": "42"}])
+        report = core.format_report(result, "x.csv")
+        self.assertIn("matched columns: 'First Name', 'LAST_NAME'", report)
+        self.assertEqual(report.count("matched columns:"), 1)
+
+    def test_report_omits_empty_name_matches(self):
+        report = core.format_report(check([{"age": "42"}]), "x.csv")
+        self.assertNotIn("matched columns:", report)
+
     def test_report_always_carries_residual_risk_note(self):
         r = check([{"age": "42"}])
         report = core.format_report(r, "x.csv")

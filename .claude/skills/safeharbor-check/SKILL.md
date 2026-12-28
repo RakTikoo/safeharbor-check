@@ -73,7 +73,7 @@ VIOLATION or CANNOT_VERIFY with columns and example values, then a summary. The 
 
 Read "not detected" as exactly that, never as proven absent: several
 classes (names, medical record numbers, account numbers) are checked
-by column name only, because their values have no pattern. Every report carries a residual-risk note — read it in full.
+by column name only, because their values have no pattern. For these classes, the report lists matching column names as written in the CSV. Every report carries a residual-risk note — read it in full.
 
 ## Limits
 

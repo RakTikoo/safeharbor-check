@@ -50,6 +50,7 @@ columns      : 9
 PER-CLASS RESULTS (A)-(R)
   (A) Names
        checkable: checked by column name only -- values cannot be told apart mechanically
+       matched columns: 'patient_name'
        [VIOLATION] column 'patient_name': column name indicates this identifier class; ...
   (B) Geographic subdivisions smaller than a state (address, city, county, ZIP, geocodes)
        checkable: checked by column name and by value patterns/rules
