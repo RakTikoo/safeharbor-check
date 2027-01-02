@@ -115,6 +115,8 @@ combined population is 20,000 or fewer. Columns that were not declared
 unchanged — and the transform log says, again, that running `apply`
 certifies nothing and that undeclared columns were not examined.
 
+**Web page:** https://raktikoo.github.io/tools/safeharbor-check/
+
 ## Install
 
 ```console
